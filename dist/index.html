@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Untitled</title>
+    
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>簡易黃金礦工</title>
+    <style>
+        body { margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; background: #222; font-family: Arial, sans-serif; overflow: hidden; }
+        canvas { background: #8B4513; border: 5px solid #5D2E07; cursor: crosshair; }
+        #ui { position: absolute; top: 20px; left: 20px; color: white; font-size: 24px; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+<div id="ui">得分: <span id="score">0</span></div>
+<canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const scoreElement = document.getElementById('score');
+
+canvas.width = 800;
+canvas.height = 600;
+
+// 遊戲狀態
+let score = 0;
+let gameState = 'swing'; // swing, extend, retract
+let hookAngle = 0;
+let hookRange = Math.PI * 0.8; // 擺動範圍
+let swingSpeed = 0.03;
+let hookLength = 40;
+let currentHookLen = 40;
+const minHookLen = 40;
+const maxHookLen = 700;
+let extendSpeed = 5;
+let retractSpeed = 5;
+
+// 礦石資料
+let items = [];
+const itemTypes = [
+    { type: 'gold', size: 30, color: '#FFD700', value: 100, speed: 2 },
+    { type: 'rock', size: 20, color: '#808080', value: 20, speed: 1 },
+    { type: 'bigGold', size: 50, color: '#FFD700', value: 500, speed: 0.5 }
+];
+
+// 初始化礦石
+function initItems() {
+    items = [];
+    for (let i = 0; i < 8; i++) {
+        let type = itemTypes[Math.floor(Math.random() * itemTypes.length)];
+        items.push({
+            x: Math.random() * (canvas.width - 100) + 50,
+            y: Math.random() * (canvas.height - 250) + 200,
+            ...type,
+            active: true
+        });
+    }
+}
+
+let grabbedItem = null;
+
+// 點擊發射鉤子
+window.addEventListener('mousedown', () => {
+    if (gameState === 'swing') {
+        gameState = 'extend';
+    }
+});
+
+function update() {
+    if (gameState === 'swing') {
+        hookAngle += swingSpeed;
+        if (hookAngle > hookRange / 2 || hookAngle < -hookRange / 2) {
+            swingSpeed *= -1;
+        }
+    } else if (gameState === 'extend') {
+        currentHookLen += extendSpeed;
+        
+        // 碰撞檢測
+        items.forEach(item => {
+            if (item.active) {
+                let hx = canvas.width / 2 + Math.sin(hookAngle) * currentHookLen;
+                let hy = 50 + Math.cos(hookAngle) * currentHookLen;
+                let dist = Math.hypot(hx - item.x, hy - item.y);
+                
+                if (dist < item.size) {
+                    item.active = false;
+                    grabbedItem = item;
+                    gameState = 'retract';
+                }
+            }
+        });
+
+        if (currentHookLen > maxHookLen) gameState = 'retract';
+    } else if (gameState === 'retract') {
+        let speed = grabbedItem ? grabbedItem.speed : 7;
+        currentHookLen -= speed;
+        
+        if (currentHookLen <= minHookLen) {
+            currentHookLen = minHookLen;
+            gameState = 'swing';
+            if (grabbedItem) {
+                score += grabbedItem.value;
+                scoreElement.innerText = score;
+                grabbedItem = null;
+            }
+        }
+    }
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // 畫天空/地面分界
+    ctx.fillStyle = '#87CEEB';
+    ctx.fillRect(0, 0, canvas.width, 50);
+
+    // 畫礦工位置
+    ctx.fillStyle = '#333';
+    ctx.fillRect(canvas.width / 2 - 20, 10, 40, 40);
+
+    // 畫礦石
+    items.forEach(item => {
+        if (item.active) {
+            ctx.beginPath();
+            ctx.arc(item.x, item.y, item.size, 0, Math.PI * 2);
+            ctx.fillStyle = item.color;
+            ctx.fill();
+            ctx.closePath();
+        }
+    });
+
+    // 畫鉤子繩索
+    let hx = canvas.width / 2 + Math.sin(hookAngle) * currentHookLen;
+    let hy = 50 + Math.cos(hookAngle) * currentHookLen;
+    
+    ctx.beginPath();
+    ctx.moveTo(canvas.width / 2, 50);
+    ctx.lineTo(hx, hy);
+    ctx.strokeStyle = '#FFF';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 如果抓到東西，跟著鉤子動
+    if (grabbedItem) {
+        ctx.beginPath();
+        ctx.arc(hx, hy, grabbedItem.size, 0, Math.PI * 2);
+        ctx.fillStyle = grabbedItem.color;
+        ctx.fill();
+        ctx.closePath();
+    }
+}
+
+function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+initItems();
+loop();
+</script>
+
+</body>
+</html>
+    
+  </body>
+  
+</html>
